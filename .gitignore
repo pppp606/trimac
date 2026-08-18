@@ -1,0 +1,6 @@
+# Zephyr build output
+firmware/build/
+build/
+
+# macOS
+.DS_Store

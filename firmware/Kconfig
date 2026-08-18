@@ -1,0 +1,20 @@
+mainmenu "btrouter"
+
+config BTROUTER_LOG_REPORTS
+	bool "Log every HID input report from the BLE keyboard"
+	default n
+	help
+	  When enabled, every input report received from the external BLE
+	  keyboard is logged (raw bytes plus decoded press/release events).
+	  Disable for latency measurements or to reduce log volume.
+
+config BTROUTER_SCAN_WINDOW_SECONDS
+	int "Discovery scan window before deciding which keyboard to pair"
+	default 10
+	help
+	  When no bonded keyboard exists, btrouter scans for BLE HID
+	  keyboards for this many seconds. If exactly one candidate was
+	  seen, it pairs with it. If more than one was seen, candidates are
+	  logged and scanning restarts without connecting.
+
+source "Kconfig.zephyr"
