@@ -32,6 +32,9 @@ D2  ─────────────────  SW3 ──┤
 GND ─────────────────────────┘
 ```
 
+The full connection list, including resistors, is in
+[hardware/trimac.net](../hardware/trimac.net).
+
 To move a pin, edit the `<&xiao_d N ...>` numbers in
 `firmware/app.overlay`.
 

@@ -51,7 +51,8 @@ BLE keyboard ──BLE HID──▶ XIAO nRF52840 ──BLE HID──┬─▶ M
 | C | D2 | D5 | D9 |
 
 Buttons connect between the pin and GND (internal pull-ups, no resistor
-needed). Each LED goes pin → resistor → LED anode, cathode → GND.
+needed). Each LED goes pin → resistor → LED anode, cathode → GND. The
+full connection list is in [hardware/trimac.net](hardware/trimac.net).
 
 **Do not use D6.** The board maps it to UART TX, which idles high and
 will keep an LED lit no matter what the firmware writes. trimac disables
@@ -105,6 +106,7 @@ Pairing walkthroughs are in [docs/pairing.md](docs/pairing.md).
   knowing about
 - [Buttons and LEDs](docs/buttons.md) - wiring, pin traps, behaviour
 - [Shortcuts](docs/shortcuts.md)
+- [Wiring netlist](hardware/trimac.net) - every connection, with values
 - [Keyboard compatibility](docs/keyboard-compat.md) - report formats and
   what a future Report Map parser would need
 - [Keymap roadmap](docs/keymap-future.md) - taking Karabiner-Elements

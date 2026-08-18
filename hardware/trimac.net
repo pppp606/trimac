@@ -1,0 +1,98 @@
+# trimac wiring netlist
+#
+# Every net lists the pins that are joined together. Format:
+#
+#   NET_NAME   REF:PIN, REF:PIN, ...
+#
+# Pin names: XIAO uses its silkscreen labels; LEDs use A (anode, long
+# leg) and K (cathode, short leg); resistors and switches use 1 and 2,
+# which are interchangeable.
+#
+# Board orientation for the XIAO labels, USB connector at the top:
+#
+#         +--- USB ---+
+#   D0  o |           | o  5V
+#   D1  o |           | o  GND
+#   D2  o |   XIAO    | o  3V3
+#   D3  o | nRF52840  | o  D10
+#   D4  o |           | o  D9
+#   D5  o |           | o  D8
+#   D6  o |           | o  D7
+#         +-----------+
+#
+# D6 is deliberately unused: the board maps it to UART TX, which idles
+# high and would keep an LED lit. See docs/buttons.md.
+
+# ---------------------------------------------------------------- #
+# Parts
+# ---------------------------------------------------------------- #
+#
+# REF        PART                       VALUE / NOTE
+# ---------  -------------------------  ---------------------------
+# XIAO       Seeed XIAO nRF52840        Sense variant also works
+# SW_A       tactile switch             select host A
+# SW_B       tactile switch             select host B
+# SW_C       tactile switch             select host C
+# R_SEL_A    resistor                   330R
+# R_SEL_B    resistor                   330R
+# R_SEL_C    resistor                   330R
+# R_ATT_A    resistor                   150R
+# R_ATT_B    resistor                   150R
+# R_ATT_C    resistor                   150R
+# LED_SEL_A  LED, green, 3mm            slot A selected
+# LED_SEL_B  LED, green, 3mm            slot B selected
+# LED_SEL_C  LED, green, 3mm            slot C selected
+# LED_ATT_A  LED, blue, 3mm             slot A attention
+# LED_ATT_B  LED, blue, 3mm             slot B attention
+# LED_ATT_C  LED, blue, 3mm             slot C attention
+#
+# Resistor values assume 3.3 V drive: 330R for green (Vf ~2.0 V,
+# ~4 mA), 150R for blue (Vf ~3.0 V, ~2 mA). A single 220R for all six
+# also works - green a little brighter, blue a little dimmer.
+
+# ---------------------------------------------------------------- #
+# Nets
+# ---------------------------------------------------------------- #
+
+# Common ground. Switches pull their pin down; LEDs return here.
+GND         XIAO:GND, SW_A:2, SW_B:2, SW_C:2,
+            LED_SEL_A:K, LED_SEL_B:K, LED_SEL_C:K,
+            LED_ATT_A:K, LED_ATT_B:K, LED_ATT_C:K
+
+# Host select buttons. Internal pull-ups are enabled in firmware, so
+# no external resistor is needed.
+BTN_A       XIAO:D0, SW_A:1
+BTN_B       XIAO:D1, SW_B:1
+BTN_C       XIAO:D2, SW_C:1
+
+# Green LEDs - which slot is selected (blinking while it pairs).
+SEL_A       XIAO:D3, R_SEL_A:1
+SEL_A_LED   R_SEL_A:2, LED_SEL_A:A
+SEL_B       XIAO:D4, R_SEL_B:1
+SEL_B_LED   R_SEL_B:2, LED_SEL_B:A
+SEL_C       XIAO:D5, R_SEL_C:1
+SEL_C_LED   R_SEL_C:2, LED_SEL_C:A
+
+# Blue LEDs - that host wants attention.
+ATT_A       XIAO:D7, R_ATT_A:1
+ATT_A_LED   R_ATT_A:2, LED_ATT_A:A
+ATT_B       XIAO:D8, R_ATT_B:1
+ATT_B_LED   R_ATT_B:2, LED_ATT_B:A
+ATT_C       XIAO:D9, R_ATT_C:1
+ATT_C_LED   R_ATT_C:2, LED_ATT_C:A
+
+# ---------------------------------------------------------------- #
+# Signal summary
+# ---------------------------------------------------------------- #
+#
+# Slot   Button   Green LED        Blue LED
+# -----  -------  ---------------  ---------------
+# A      D0       D3 via 330R      D7 via 150R
+# B      D1       D4 via 330R      D8 via 150R
+# C      D2       D5 via 330R      D9 via 150R
+#
+# Pins the board reserves for peripherals, for anyone adding more:
+#
+#   D4 / D5        I2C SDA/SCL   free here, i2c is disabled
+#   D6 / D7        UART TX/RX    needs uart0 disabled (app.overlay does)
+#   D8 / D9 / D10  SPI           free here, spi is disabled
