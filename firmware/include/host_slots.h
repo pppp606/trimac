@@ -1,13 +1,13 @@
 /*
  * host_slots - the Mac A/B/C table.
  *
- * Each slot owns its own BLE identity, so every host sees btrouter as
+ * Each slot owns its own BLE identity, so every host sees trimac as
  * a separate keyboard. Sharing one address across hosts made macOS
- * cling to stale pairing entries during Milestone 3; separate
+ * cling to stale pairing entries; separate
  * identities also make per-slot re-pairing a local operation.
  */
-#ifndef BTROUTER_HOST_SLOTS_H_
-#define BTROUTER_HOST_SLOTS_H_
+#ifndef TRIMAC_HOST_SLOTS_H_
+#define TRIMAC_HOST_SLOTS_H_
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -60,4 +60,4 @@ int host_slots_reset(uint8_t slot);
 }
 #endif
 
-#endif /* BTROUTER_HOST_SLOTS_H_ */
+#endif /* TRIMAC_HOST_SLOTS_H_ */

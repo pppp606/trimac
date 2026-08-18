@@ -18,6 +18,10 @@ struct slot {
 static struct slot slots[HOST_SLOT_COUNT];
 static uint8_t current_slot;
 
+/*
+ * Settings keys keep the project's former name so that devices
+ * flashed before the rename keep their slot table and bonds.
+ */
 #define SLOTS_ADDR_KEY    "btrouter/slots"
 #define SLOTS_CURRENT_KEY "btrouter/slot_cur"
 

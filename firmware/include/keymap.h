@@ -1,12 +1,12 @@
 /*
- * keymap - key and modifier translation, done on btrouter itself.
+ * keymap - key and modifier translation, done on the router itself.
  *
  * Deliberately free of any Bluetooth dependency: it maps one
  * keyboard_state to another and nothing else, so it can be reasoned
  * about (and tested) on its own.
  */
-#ifndef BTROUTER_KEYMAP_H_
-#define BTROUTER_KEYMAP_H_
+#ifndef TRIMAC_KEYMAP_H_
+#define TRIMAC_KEYMAP_H_
 
 #include <stdint.h>
 
@@ -45,4 +45,4 @@ struct keyboard_state map_keyboard_state(
 }
 #endif
 
-#endif /* BTROUTER_KEYMAP_H_ */
+#endif /* TRIMAC_KEYMAP_H_ */

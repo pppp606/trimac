@@ -21,7 +21,7 @@ LOG_MODULE_REGISTER(input, LOG_LEVEL_INF);
 #define MAX_CANDIDATES     8
 #define CANDIDATE_NAME_LEN 24
 #define RECONNECT_DELAY_MS 1000
-#define SCAN_WINDOW_MS     (CONFIG_BTROUTER_SCAN_WINDOW_SECONDS * 1000)
+#define SCAN_WINDOW_MS     (CONFIG_TRIMAC_SCAN_WINDOW_SECONDS * 1000)
 
 /* GAP appearance: Keyboard (HID subtype) */
 #define APPEARANCE_HID_KEYBOARD 961
@@ -181,7 +181,7 @@ static void log_report(uint8_t report_id, const uint8_t *data, size_t len)
 {
 	uint8_t boot[8];
 
-	if (!IS_ENABLED(CONFIG_BTROUTER_LOG_REPORTS)) {
+	if (!IS_ENABLED(CONFIG_TRIMAC_LOG_REPORTS)) {
 		return;
 	}
 
@@ -590,7 +590,7 @@ static int start_discovery_scan(void)
 	state = INPUT_SCAN_DISCOVERY;
 	k_work_schedule(&discovery_window_work, K_MSEC(SCAN_WINDOW_MS));
 	LOG_INF("[input] scanning (discovery, %u s window)",
-		CONFIG_BTROUTER_SCAN_WINDOW_SECONDS);
+		CONFIG_TRIMAC_SCAN_WINDOW_SECONDS);
 	return 0;
 }
 
@@ -712,7 +712,7 @@ static void refresh_bond(void)
  * toward Macs on the peripheral side stays Just Works.
  */
 /*
- * Kept so `btrouter passkey` can show it again: the line below is
+ * Kept so `trimac passkey` can show it again: the line below is
  * easily lost in the surrounding log, and the pairing window is short.
  */
 static unsigned int last_passkey;
@@ -726,7 +726,7 @@ static void auth_passkey_display(struct bt_conn *conn, unsigned int passkey)
 	LOG_INF("[input] ======================================");
 	LOG_INF("[input]   PASSKEY: %06u", passkey);
 	LOG_INF("[input]   type it on the keyboard + Enter");
-	LOG_INF("[input]   (shown again by: btrouter passkey)");
+	LOG_INF("[input]   (shown again by: trimac passkey)");
 	LOG_INF("[input] ======================================");
 }
 
@@ -852,7 +852,7 @@ static void security_changed(struct bt_conn *conn, bt_security_t level,
 		}
 
 		LOG_ERR("[input] security failed (err %d); if the keyboard "
-			"lost its bond, run 'btrouter unpair-input'", err);
+			"lost its bond, run 'trimac unpair-input'", err);
 		bt_conn_disconnect(conn, BT_HCI_ERR_AUTH_FAIL);
 		return;
 	}

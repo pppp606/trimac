@@ -1,56 +1,50 @@
-# 物理ボタンによる接続先切替
+# Buttons and status LEDs
 
-当初の指示書では物理ボタンは**非目標**とされていたが、Milestone 5
-までを実機で動かした結果、方針を変更して追加した。
+Three buttons pick the host, and two LEDs above each button show what is
+going on.
 
-## 追加した理由
+Buttons were not in the original plan - the keyboard shortcut was meant
+to be the only way to switch. They earned their place after using the
+thing: **the shortcut needs the keyboard link to be up**, which is
+exactly what is missing when something has gone wrong, and pairing work
+means looking at the host's screen rather than the keyboard anyway. Both
+inputs go through the same `router_select_slot()` path, so they behave
+identically.
 
-- **キーボード接続が切れていると切替できない**のが実運用でつらい。
-  キーボードショートカットはキーボードとの接続が生きていることが
-  前提になる。
-- **ペアリング作業と相性がよい**。パスキー入力でキーボードとホストの
-  画面を行き来する場面があり、切替がキーボードに依存しない方が扱い
-  やすい（Milestone 8 のペアリングモードでも同様）。
-- アプリ側のショートカットと衝突しない。
+## Wiring
 
-キーボードショートカットは廃止しない。手をホームポジションから
-離さずに切り替えられる利点があるため、**両方を入口として持つ**。
-どちらも `router_select_slot()` / 切替状態機械という同じ経路を通るので、
-挙動は完全に一致する。
+| Slot | Button | nRF pin | Green LED | Blue LED |
+|---|---|---|---|---|
+| A | D0 | P0.02 | D3 | D7 |
+| B | D1 | P0.03 | D4 | D8 |
+| C | D2 | P0.28 | D5 | D9 |
 
-## 配線
+Buttons go between the pin and GND; internal pull-ups mean no resistor
+is needed. LEDs go pin → resistor → anode (long leg), cathode → GND;
+330 Ω for green, 150 Ω for blue at 3.3 V.
 
-各ボタンの片側を下記ピンへ、もう片側を GND へ接続する。
-内部プルアップを使うため外付け抵抗は不要。
+```text
+XIAO                 buttons
+────                 ───────
+D0  ─────────────────  SW1 ──┐
+D1  ─────────────────  SW2 ──┤
+D2  ─────────────────  SW3 ──┤
+GND ─────────────────────────┘
+```
 
-| ボタン | XIAOピン | nRF52840 | 対象ホスト |
-|---|---|---|---|
-| 1 | D0 | P0.02 | Mac A |
-| 2 | D1 | P0.03 | Mac B |
-| 3 | D2 | P0.28 | Mac C |
+To move a pin, edit the `<&xiao_d N ...>` numbers in
+`firmware/app.overlay`.
 
-## 状態表示LED
+### D6 is unusable - and why that took an hour to find
 
-ボタンごとに2個のLEDを置く。
+The board's pinctrl assigns **P1.11 (D6) to UART TX**. While the UART is
+enabled the peripheral owns the pin, and since UART TX idles high, an
+LED wired there **cannot be turned off**: writing `0` from GPIO code is
+immediately overridden. The giveaway was `gpio get` returning `1`
+straight after `gpio set ... 0`.
 
-| スロット | ボタン | 緑（選択中） | 青（対応待ち） |
-|---|---|---|---|
-| A | D0 | D3 | D7 |
-| B | D1 | D4 | D8 |
-| C | D2 | D5 | D9 |
-
-抵抗は緑が330Ω、青が150Ω（3.3V駆動）。LEDの長い足を抵抗経由でピンへ、
-短い足をGNDへ。
-
-### ピン選びの注意（実機で1時間溶かした罠）
-
-**D6 は使えない。** ボードのpinctrlで **UART TX (P1.11)** に割り当て
-られており、UARTが有効な限りペリフェラルがピンを占有する。UARTのTXは
-アイドル時HIGHなので、GPIOとして`0`を書いてもすぐHIGHに戻され、
-**LEDが消灯できない**。`gpio set ... 0` の直後に `gpio get` が `1` を
-返すのが決定的な症状だった。
-
-btrouterのコンソールはUSB CDCなのでUARTは不要。app.overlayで
+trimac's console is USB CDC, so the UART is dead weight. `app.overlay`
+releases it:
 
 ```dts
 &uart0 {
@@ -58,100 +52,84 @@ btrouterのコンソールはUSB CDCなのでUARTは不要。app.overlayで
 };
 ```
 
-として解放し、D6/D7の両方を通常のGPIOとして使えるようにしている。
+That frees both D6 and D7. D7 is used for a blue LED; D6 is left alone.
 
-ボードが予約している他のピン（参考）:
+Other pins the board reserves:
 
-| ピン | 予約 | 影響 |
+| Pin | Reserved for | Usable? |
 |---|---|---|
-| D4 / D5 | I2C SDA/SCL | i2c無効なので使える |
-| D6 / D7 | UART TX/RX | **uart0の無効化が必要** |
-| D8 / D9 / D10 | SPI SCK/MISO/MOSI | spi無効なので使える |
+| D4 / D5 | I2C SDA/SCL | yes, i2c is disabled |
+| D6 / D7 | UART TX/RX | only after disabling `uart0` |
+| D8 / D9 / D10 | SPI SCK/MISO/MOSI | yes, spi is disabled |
 
-新しくピンを使うときは `xiao_ble-pinctrl.dtsi` を確認すること。
-「GPIOに書いても反映されない」ときは、まずペリフェラルの占有を疑う。
+Check `xiao_ble-pinctrl.dtsi` before claiming a new pin. When a GPIO
+write seems to have no effect, suspect a peripheral holding the pin
+before suspecting the wiring.
 
-緑LEDの意味:
+## What the lights mean
 
-| 表示 | 意味 |
+| Green LED | Meaning |
 |---|---|
-| 点灯 | そのスロットが選択中 |
-| 点滅 | そのスロットがペアリング待ち |
+| on | this slot is selected |
+| blinking | this slot is waiting to be paired |
 
-配線を確認するシェルコマンド:
+Blue LEDs are wired but not driven yet; they are reserved for the
+attention feature on the roadmap.
+
+Wiring helpers on the console:
 
 ```text
-btrouter leds            # 6個を順に1.2秒ずつ点灯
-btrouter leds all        # 全点灯
-btrouter leds A [blue]   # 1個だけ点灯しっぱなし
-btrouter leds dump       # 各ピンの実際の出力レベルを表示
-btrouter leds off        # 通常表示に戻す
+trimac leds            # sweep all six, 1.2 s each
+trimac leds all        # everything on
+trimac leds none       # everything off and held there
+trimac leds A [blue]   # hold one LED on
+trimac leds dump       # port, pin and level behind each LED
+trimac leds off        # back to the normal display
 ```
 
-配線調査では `leds dump` が決定的だった。目視だけでは
-「消したはずのLEDが光っている」ような矛盾した観察になりやすい。
+`leds dump` settled the wiring hunt. Watching LEDs by eye produces
+contradictory reports ("the one I turned off is lit"); reading the pins
+does not. Note that on nRF a read-back of an output pin is not always
+meaningful, so trust `dump` for *which pin* and your eyes for
+*which LED*.
 
-## 操作
+## Gestures
 
-| 操作 | 動作 |
+| Gesture | Result |
 |---|---|
-| 短押し | そのMacへ切替（実測 3〜22 ms） |
-| **3秒長押し** | **そのスロットを再ペアリング** |
+| short press | switch to that host (3-22 ms measured) |
+| hold one button 3 s | re-pair that slot |
+| hold all three 3 s | forget the keyboard and pair a new one |
 
-長押し中は0.5秒ごとに残り秒数がコンソールに出る。3秒にしたのは、
-切替のつもりで少し長く押しても再ペアリングに至らないようにするため。
+The console counts down every 0.5 s while a button is held. Three
+seconds is deliberately long: holding a switch press slightly too long
+must not wipe a pairing.
 
-再ペアリングは以下を行う（他スロットと入力キーボードには影響しない）:
+Re-pairing a slot does, in order:
 
-1. そのスロットの広告セットと接続を解放
-   （`bt_id_reset()` はそれらが生きている間 `-EBUSY` を返す）
-2. ボンドを削除し、**新しいBLEアドレス**を生成
-3. 新アドレスで広告を再開
+1. release that slot's advertising set and link - `bt_id_reset()`
+   returns `-EBUSY` while either is live
+2. drop the bond and generate a **new BLE address**
+3. start advertising again on the new address
 
-新アドレスになるので、Mac側に古い `btrouter` の登録が残っていても
-衝突しない。Mac側の「その他のデバイス」から接続し、パスキー6桁を
-入力側キーボードで打鍵すれば復旧する。
+The new address is what makes this reliable: a stale `trimac` entry
+still sitting on the host cannot collide with it.
 
-```text
-XIAO                ボタン
-────                ──────
-D0  ────────────────  ボタン1 ──┐
-D1  ────────────────  ボタン2 ──┤
-D2  ────────────────  ボタン3 ──┤
-GND ───────────────────────────┘
-```
+## Implementation notes (bugs worth not repeating)
 
-ピンを変更したい場合は `firmware/app.overlay` の
-`<&xiao_d N ...>` の N を書き換える（D0〜D10 が使える）。
+- **Do not stop the timer after firing an action.** When the long-press
+  handler stopped rescheduling, nothing was left to notice the release,
+  so `held` and `combo_fired` stayed set and *every later press was
+  silently ignored*.
+- **Do not mix raw GPIO reads into the press count.** Counting pins that
+  had not been debounced made a single press look like the
+  all-buttons gesture, which skipped the switch. Count only the tracked
+  `held` flags.
+- As a safety net, a press edge arriving while the button is already
+  marked held re-reads the pin and clears the state if it is actually
+  released, so one lost edge cannot wedge the buttons.
 
-## 実装上の注意（実機で踏んだ罠）
-
-- **アクション発動後もタイマーを止めない。** 長押しで再ペアリングを
-  実行した後にワークを止めると、指を離したことを検出する術がなくなり
-  `held` / `combo_fired` が立ったまま固まる。以降のあらゆる押下が
-  無視されるという分かりにくい壊れ方をした。
-- **押下数の判定に生のGPIO読みを混ぜない。** デバウンス前の値や
-  電気的に不安定な瞬間を数えてしまい、単独押しが「全ボタン同時押し」
-  と誤判定されて切替がスキップされた。追跡済みの `held` だけで数える。
-- 保険として、押下エッジ受信時にGPIOが離れていれば状態を強制的に
-  戻す。エッジを1回取りこぼしてもボタンが死なない。
-
-## 実装
-
-- `firmware/src/buttons.c` — GPIO割り込み + 30msのチャタリング除去。
-  押下確定後に `router_select_slot()` を呼ぶ。
-- ボタンが配線されていなくてもファームは正常に動作する
-  （`[button] no host-select buttons configured` と記録して続行）。
-- 配線なしで動作確認する場合は USBコンソールから:
-
-```text
-btrouter select A|B|C
-```
-
-## 実機確認（2026-07-31）
-
-3ボタンとも1回の押下で1回だけ反応し、チャタリングによる誤検出なし。
-押下 → 現在のホストへ Release All → 切替要求、の流れが
-キーボードショートカットと同一経路であることをログで確認した。
-
-実際のホスト切替は Milestone 6 で実装する。
+`firmware/src/buttons.c` uses GPIO interrupts with 30 ms debounce. The
+firmware runs fine with no buttons wired (`no host-select buttons
+configured` in the log), and `trimac select A|B|C` does the same job
+from the console.

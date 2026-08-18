@@ -2,12 +2,12 @@
  * router - keyboard state ownership and forwarding.
  *
  * Owns the current keyboard state, decides what reaches the host and
- * (from Milestone 5 on) runs the host-switch state machine. Input
+ * runs the host-switch state machine. Input
  * reports enter here from input_keyboard; output goes to
  * output_keyboard.
  */
-#ifndef BTROUTER_ROUTER_H_
-#define BTROUTER_ROUTER_H_
+#ifndef TRIMAC_ROUTER_H_
+#define TRIMAC_ROUTER_H_
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -28,9 +28,8 @@ struct keyboard_state {
 };
 
 /*
- * Router state machine. Milestone 5 implements detection and
- * suppression; the actual host switch (SWITCHING_HOST /
- * WAITING_FOR_HOST) arrives with multi-host support in Milestone 6.
+ * Router state machine. SWITCHING_HOST and WAITING_FOR_HOST are only
+ * reached when the target slot has no live link.
  */
 enum router_state {
 	ROUTER_IDLE,
@@ -75,8 +74,8 @@ void router_host_connected(void);
 
 /*
  * Enable/disable keymap translation at runtime. Off means reports are
- * forwarded unchanged, which is how btrouter behaved through Milestone
- * 3 - useful for A/B testing against a host that already remaps keys.
+ * forwarded unchanged - useful for A/B testing against a host that
+ * already remaps keys itself.
  */
 void router_set_keymap_enabled(bool enabled);
 bool router_keymap_enabled(void);
@@ -85,4 +84,4 @@ bool router_keymap_enabled(void);
 }
 #endif
 
-#endif /* BTROUTER_ROUTER_H_ */
+#endif /* TRIMAC_ROUTER_H_ */

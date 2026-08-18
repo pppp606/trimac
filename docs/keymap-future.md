@@ -1,43 +1,47 @@
-# キーマップの将来案（未実装・メモ）
+# Keymap roadmap
 
-Milestone 4 で実装したのは PoC 範囲の固定マップのみ
-（Caps Lock → Left Control、Command ⇄ Option）。
-実運用では以下が必要になるという見通しを記録しておく。
+What exists today is the fixed proof-of-concept map: Caps Lock ->
+Left Control and Command <-> Option. Real use needs more, and this is
+the plan.
 
-## 案: Karabiner-Elements 形式の設定ファイルを読み込む
+## Take Karabiner-Elements configuration as-is
 
-独自フォーマットを設計するのではなく、**Karabiner-Elements の
-complex modifications と同じ JSON 形式**をそのまま受け付けられると
-望ましい。
+Rather than inventing a format, accept the **same JSON that
+Karabiner-Elements complex modifications use**.
 
-理由:
+Why:
 
-- 既存の設定資産をそのまま持ち込める（下記の実利用例）
-- 記法が枯れており、修飾キーの mandatory / optional の扱いなど
-  必要な表現力が既に整理されている
-- Web上に大量の作例があり、ユーザーが調べて書ける
+- existing configurations carry over unchanged (see the real example
+  below)
+- the notation is mature - mandatory vs. optional modifiers and so on
+  are already worked out
+- there are plenty of examples online, so users can look things up
 
-課題（実装時に検討すること）:
+Open questions for whoever implements it:
 
-- **JSONパーサをファームに載せるか**: Zephyr には `zephyr/data/json.h`
-  があるが、Karabinerの入れ子構造をそのまま扱うのは重い。
-  ホスト側（PC）で JSON → コンパクトなバイナリ表へ変換し、
-  それを書き込む方式が現実的。btrouter 側は表を引くだけにする。
-- **設定の転送手段**: USB CDC（開発時）で十分。将来的に
-  BLE経由やUSB MSCで置き換えるかは要検討。
-- **保存先**: settings/NVS。ルール数が増えるなら専用パーティション。
-- **`from` の表現力**: `mandatory` / `optional` の組み合わせ判定が
-  必要。`optional: ["any"]` まで対応するかは要判断。
-- **`to` が複数キーの場合**: 同時押しの再現には送信順序と
-  タイミングの制御が要る。
-- **PoC の固定マップとの関係**: Caps→Ctrl と Cmd⇄Opt も
-  simple_modifications 相当として同じ仕組みに載せ替えるのが素直。
+- **Where does the JSON get parsed?** Zephyr has `zephyr/data/json.h`,
+  but Karabiner's nested structures are heavy for the device. Converting
+  JSON to a compact binary table on the host and flashing that, leaving
+  the firmware to do table lookups, is the realistic split.
+- **How does the table get there?** USB CDC is enough during
+  development. BLE or USB MSC later, if it matters.
+- **Where is it stored?** settings/NVS, or a dedicated partition once
+  rule counts grow.
+- **How much of `from` is supported?** `mandatory` and `optional`
+  combinations are needed. Whether to go as far as `optional: ["any"]`
+  is a judgement call.
+- **Multi-key `to`?** Reproducing a chord needs ordering and timing
+  control on the way out.
+- **What happens to the current fixed map?** Caps->Ctrl and Cmd<->Opt
+  are `simple_modifications` in Karabiner terms; folding them into the
+  same mechanism is the tidy answer.
 
-## 実利用例（このプロジェクトのユーザーが現在使っている設定）
+## The configuration this needs to run
 
-Emacs風のカーソル移動。Control + 文字キーを別のキーへ変換する
-「keyのkeyへの変換」であり、Milestone 4 の修飾キー変換だけでは
-表現できない。実装時はこれが通ることを目標にする。
+Emacs-style cursor movement, in daily use by this project's author.
+These are key-to-key translations conditioned on modifiers, which the
+Milestone 4 modifier-only map cannot express. Getting this to work is
+the target.
 
 ```json
 {
@@ -189,9 +193,9 @@ Emacs風のカーソル移動。Control + 文字キーを別のキーへ変換�
 }
 ```
 
-この設定が btrouter 側で動けば、接続先Macに Karabiner を入れる必要が
-なくなる。逆に言えば、ここまで到達して初めて「Mac側の設定を全部やめる」
-判断ができる。Milestone 4 の固定マップ（Cmd⇄Opt）を既定で無効に
-しているのも、Mac側設定をまだ外せない現状に合わせたもの。
+Once this runs on trimac, the Macs no longer need Karabiner installed.
+Equally: only then does removing the host-side configuration become a
+sensible thing to do - which is why the fixed Command/Option swap ships
+disabled by default.
 
-関連: [keyboard-compat.md](keyboard-compat.md)
+Related: [keyboard-compat.md](keyboard-compat.md)

@@ -68,7 +68,7 @@ static uint8_t active_slot;
 /*
  * Slot currently offered for pairing, or HOST_SLOT_COUNT for none.
  * Unpaired slots stay off the air so a host only ever sees the one
- * btrouter it is meant to pair with - several identical entries in
+ * trimac it is meant to pair with - several identical entries in
  * the host's device list made pairing needlessly confusing.
  */
 static uint8_t pairing_slot = HOST_SLOT_COUNT;
@@ -89,7 +89,7 @@ static const struct bt_data ad[] = {
 
 /*
  * Every slot advertises at once, so the name has to say which one it
- * is - otherwise the host list shows several identical "btrouter"
+ * is - otherwise the host list shows several identical "trimac"
  * entries and there is no way to tell them apart while pairing.
  */
 static char slot_names[HOST_SLOT_COUNT][sizeof(CONFIG_BT_DEVICE_NAME) + 8];
@@ -236,7 +236,7 @@ static bool adv_active;
 
 /* ------------------------------------------------------------------ */
 /* Pairing: macOS requires authenticated (MITM) pairing for HID        */
-/* keyboards, so btrouter must behave like a keyboard during pairing   */
+/* keyboards, so trimac must behave like a keyboard during pairing   */
 /* too: the host shows a passkey and we "type" it. The digits come     */
 /* from the real keyboard via router_passkey_*().                      */
 /* ------------------------------------------------------------------ */
@@ -584,7 +584,7 @@ static void security_changed(struct bt_conn *conn, bt_security_t level,
 				bt_conn_disconnect(conn, BT_HCI_ERR_AUTH_FAIL);
 			}
 		} else {
-			LOG_ERR("[host:%c] pairing refused; remove btrouter "
+			LOG_ERR("[host:%c] pairing refused; remove trimac "
 				"from that host and reconnect", 'A' + slot);
 			bt_conn_disconnect(conn, BT_HCI_ERR_AUTH_FAIL);
 		}

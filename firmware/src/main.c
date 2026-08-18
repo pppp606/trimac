@@ -16,7 +16,7 @@
 #include "output_keyboard.h"
 #include "router.h"
 
-LOG_MODULE_REGISTER(btrouter, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(trimac, LOG_LEVEL_INF);
 
 /* Keyboard -> router. data == NULL means the keyboard link was lost. */
 static void on_input_report(uint8_t report_id, const uint8_t *data,
@@ -42,10 +42,6 @@ static void on_host_ready(void)
 	router_host_connected();
 }
 
-/*
- * Milestone 5 stops at detection: log the target slot. Actually
- * switching hosts arrives with the slot table in Milestone 6.
- */
 static void on_switch_requested(uint8_t slot)
 {
 	uint8_t from = output_keyboard_active_slot();
@@ -144,15 +140,15 @@ static struct bt_conn_auth_info_cb auth_info_cb = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Milestone 2 debug sender: press and release 'a' every 3 seconds    */
-/* while a host is connected. Toggle with 'btrouter testkeys'.        */
+/* Debug sender: press and release 'a' every 3 seconds while a host  */
+/* while a host is connected. Toggle with 'trimac testkeys'.        */
 /* ------------------------------------------------------------------ */
 
 #define TEST_KEY_USAGE    0x04	/* 'a' */
 #define TEST_KEY_INTERVAL K_SECONDS(3)
 #define TEST_KEY_HOLD     K_MSEC(100)
 
-static bool testkeys_enabled;	/* off by default from Milestone 3 on */
+static bool testkeys_enabled;	/* debugging aid, off by default */
 
 static void test_press_fn(struct k_work *work);
 static void test_release_fn(struct k_work *work);
@@ -221,7 +217,7 @@ static int cmd_repair(const struct shell *sh, size_t argc, char **argv)
 	int slot;
 
 	if (argc < 2) {
-		shell_error(sh, "usage: btrouter repair <A|B|C>");
+		shell_error(sh, "usage: trimac repair <A|B|C>");
 		return -EINVAL;
 	}
 	slot = slot_from_arg(sh, argv[1]);
@@ -232,7 +228,7 @@ static int cmd_repair(const struct shell *sh, size_t argc, char **argv)
 	shell_print(sh, "slot %c: dropping bond and taking a new "
 			"address...", 'A' + slot);
 	shell_print(sh, "then pair from that Mac's Bluetooth settings; "
-			"remove the old 'btrouter' entry there if present.");
+			"remove the old 'trimac' entry there if present.");
 
 	repair_slot(slot);
 	return 0;
@@ -246,7 +242,7 @@ static int cmd_restart_input(const struct shell *sh, size_t argc,
 }
 
 /*
- * No argument: show the passkey btrouter generated for pairing with
+ * No argument: show the passkey trimac generated for pairing with
  * the keyboard - type it on that keyboard. With an argument: submit a
  * passkey a host displayed, for when typing it is impractical.
  */
@@ -277,7 +273,7 @@ static int cmd_select(const struct shell *sh, size_t argc, char **argv)
 	char slot;
 
 	if (argc < 2) {
-		shell_error(sh, "usage: btrouter select <A|B|C>");
+		shell_error(sh, "usage: trimac select <A|B|C>");
 		return -EINVAL;
 	}
 
@@ -325,7 +321,7 @@ static void bond_dump_cb(const struct bt_bond_info *info, void *user_data)
 /* Cross-check the slot table against the bonds the stack actually has. */
 /*
  * No argument: sweep every LED once. With arguments, hold one LED on
- * so the wiring can be traced at leisure:  btrouter leds A blue
+ * so the wiring can be traced at leisure:  trimac leds A blue
  */
 static int cmd_leds(const struct shell *sh, size_t argc, char **argv)
 {
@@ -365,7 +361,7 @@ static int cmd_leds(const struct shell *sh, size_t argc, char **argv)
 	if (strcmp(argv[1], "all") == 0) {
 		leds_hold_all();
 		shell_print(sh, "all six LEDs on - "
-				"'btrouter leds off' to stop");
+				"'trimac leds off' to stop");
 		return 0;
 	}
 
@@ -377,7 +373,7 @@ static int cmd_leds(const struct shell *sh, size_t argc, char **argv)
 
 	leds_hold(slot, blue);
 	shell_print(sh, "holding %s (%s, slot %c) on - "
-			"'btrouter leds off' to stop",
+			"'trimac leds off' to stop",
 		    pins[blue][slot], blue ? "blue" : "green", 'A' + slot);
 	return 0;
 }
@@ -475,7 +471,7 @@ static int cmd_dfu(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
-SHELL_STATIC_SUBCMD_SET_CREATE(btrouter_cmds,
+SHELL_STATIC_SUBCMD_SET_CREATE(trimac_cmds,
 	SHELL_CMD(status, NULL,
 		  "Show input/output link state",
 		  cmd_status),
@@ -514,7 +510,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(btrouter_cmds,
 		  cmd_dfu),
 	SHELL_SUBCMD_SET_END
 );
-SHELL_CMD_REGISTER(btrouter, &btrouter_cmds, "btrouter control", NULL);
+SHELL_CMD_REGISTER(trimac, &trimac_cmds, "trimac control", NULL);
 
 /* ------------------------------------------------------------------ */
 
@@ -522,7 +518,7 @@ int main(void)
 {
 	int err;
 
-	LOG_INF("btrouter boot (milestone 4: keymap)");
+	LOG_INF("trimac boot (milestone 4: keymap)");
 
 	router_init(on_switch_requested);
 	leds_init();

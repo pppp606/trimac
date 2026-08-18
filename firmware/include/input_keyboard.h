@@ -2,12 +2,11 @@
  * input_keyboard - BLE Central / HID over GATT client.
  *
  * Discovers, pairs with and stays connected to the external BLE
- * keyboard, subscribes to its HID input reports and (for Milestone 1)
- * logs them. Later milestones feed the reports into the router module
- * via the callback below.
+ * keyboard, subscribes to its HID input reports and hands them to the
+ * router through the callback below.
  */
-#ifndef BTROUTER_INPUT_KEYBOARD_H_
-#define BTROUTER_INPUT_KEYBOARD_H_
+#ifndef TRIMAC_INPUT_KEYBOARD_H_
+#define TRIMAC_INPUT_KEYBOARD_H_
 
 #include <stdint.h>
 #include <stddef.h>
@@ -54,4 +53,4 @@ int input_keyboard_last_passkey(unsigned int *passkey);
 }
 #endif
 
-#endif /* BTROUTER_INPUT_KEYBOARD_H_ */
+#endif /* TRIMAC_INPUT_KEYBOARD_H_ */

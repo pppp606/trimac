@@ -2,11 +2,11 @@
  * output_keyboard - BLE Peripheral / HID over GATT server.
  *
  * Advertises as a standard BLE HID keyboard, pairs with a Mac and
- * sends boot-format input reports to it. Milestone 2 scope: a single
- * host connection, no host slots yet.
+ * sends boot-format input reports to it. One advertising set and one
+ * link per host slot, all live at the same time.
  */
-#ifndef BTROUTER_OUTPUT_KEYBOARD_H_
-#define BTROUTER_OUTPUT_KEYBOARD_H_
+#ifndef TRIMAC_OUTPUT_KEYBOARD_H_
+#define TRIMAC_OUTPUT_KEYBOARD_H_
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -44,7 +44,7 @@ void output_keyboard_release_slot(uint8_t slot);
 
 /*
  * Offer exactly one slot for pairing. Unpaired slots are otherwise
- * kept off the air, so a host sees a single btrouter entry to pair
+ * kept off the air, so a host sees a single trimac entry to pair
  * with. Pass HOST_SLOT_COUNT to withdraw the offer.
  */
 void output_keyboard_set_pairing_slot(uint8_t slot);
@@ -92,4 +92,4 @@ int output_keyboard_release_all(void);
 }
 #endif
 
-#endif /* BTROUTER_OUTPUT_KEYBOARD_H_ */
+#endif /* TRIMAC_OUTPUT_KEYBOARD_H_ */

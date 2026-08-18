@@ -2,12 +2,11 @@
  * buttons - physical host-select buttons.
  *
  * Three buttons wired to the XIAO header select a host slot directly.
- * Not in the original spec (which listed physical buttons as a
- * non-goal), added because selecting a host must also work when the
- * keyboard link is down - the shortcut cannot be typed then.
+ * They exist because selecting a host has to work when the keyboard
+ * link is down - the shortcut cannot be typed then.
  */
-#ifndef BTROUTER_BUTTONS_H_
-#define BTROUTER_BUTTONS_H_
+#ifndef TRIMAC_BUTTONS_H_
+#define TRIMAC_BUTTONS_H_
 
 #include <stdint.h>
 
@@ -36,4 +35,4 @@ int buttons_init(button_slot_cb_t select_cb, button_repair_cb_t repair_cb,
 }
 #endif
 
-#endif /* BTROUTER_BUTTONS_H_ */
+#endif /* TRIMAC_BUTTONS_H_ */

@@ -5,8 +5,8 @@
  *   green - which slot is selected (and, blinking, which one is pairing)
  *   blue  - that host is waiting for a human (Claude Code attention)
  */
-#ifndef BTROUTER_LEDS_H_
-#define BTROUTER_LEDS_H_
+#ifndef TRIMAC_LEDS_H_
+#define TRIMAC_LEDS_H_
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -56,4 +56,4 @@ void leds_dump(void);
 }
 #endif
 
-#endif /* BTROUTER_LEDS_H_ */
+#endif /* TRIMAC_LEDS_H_ */

@@ -240,7 +240,7 @@ static void send_state(const struct keyboard_state *state)
 
 	/*
 	 * Translation happens here, on the way out: switch-shortcut
-	 * detection (Milestone 5) must see the untranslated state, or
+	 * detection must see the untranslated state, or
 	 * the Command/Option swap would make the physical shortcut
 	 * depend on the keymap.
 	 */

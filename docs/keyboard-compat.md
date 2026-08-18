@@ -1,103 +1,105 @@
-# キーボード互換性の方針（将来作業メモ）
+# Keyboard compatibility
 
-Milestone 8（ルーター機能完成）後に着手する想定。2026-07-30〜31 の
-Milestone 1 実機検証での議論を記録する。
+Notes for future work, written down while getting the first keyboard
+working.
 
-## 背景
+## The problem
 
-BLEキーボードの入力レポート形式は機種ごとに異なる。各機種は
-Report Map（レポート記述子）で自分の形式を自己申告し、macOS等の
-汎用OSはこれを完全に構文解析することで任意のキーボードに対応している。
+BLE keyboards do not agree on an input report layout. Each one declares
+its own in a Report Map (report descriptor), and general-purpose systems
+like macOS parse that descriptor in full, which is how they work with
+any keyboard you plug in.
 
-現PoCは Report Map を解析せず、実測した2形式のみ対応している:
+trimac does not parse it. It recognises the two layouts seen on real
+hardware:
 
-| 形式 | 対応状況 |
+| Layout | Handled |
 |---|---|
-| 8バイト Boot形式（modifiers, reserved, key×6） | ✅ `normalize_report()` |
-| 7バイト（modifiers, key×6。MX Keys実測） | ✅ 同上 |
-| NKROビットマップ等 | ❌ rawログのみ |
+| 8 bytes, boot format (modifiers, reserved, key x6) | yes |
+| 7 bytes (modifiers, key x6 - no reserved byte; MX Keys sends this) | yes |
+| NKRO bitmaps and anything else | logged raw, not decoded |
 
-機種差の吸収は `input_keyboard.c` の `normalize_report()` 1箇所に
-閉じており、下流（router/keymap/出力側）は内部表現 KeyboardState
-のみに依存する。新形式対応時もこの構造を維持すること。
+All of that variation is absorbed in one place, `normalize_report()` in
+`input_keyboard.c`. Everything downstream - router, keymap, the output
+side - only ever sees the internal `keyboard_state`. Keep it that way
+when adding layouts.
 
-## 対応方針（適用順のフォールバック）
+## How to support arbitrary keyboards
+
+A fallback chain, cheapest first:
 
 ```text
-1. 既知の形式（8/7バイト） → 現状の normalize_report() のまま
-2. Report Map解析に成功    → 方針B: 対応表で抽出
-3. 解析不能・未知の形式    → 方針A: Boot Protocolへ強制切替
-4. それも不可              → rawログを出して非対応と報告
+1. known layout (8 or 7 bytes)  -> current normalize_report()
+2. Report Map parsed            -> extract per the parsed plan
+3. parse failed / unknown       -> force Boot Protocol
+4. still nothing                -> log raw and report as unsupported
 ```
 
-### 方針A: Boot Protocol強制（安い保険・半日仕事）
+### Forcing Boot Protocol (cheap insurance, half a day)
 
-HOGPのProtocol Mode書き込みで、キーボードを固定8バイトBoot形式に
-切り替えさせる。`bt_hogp_pm_write()` を接続確立後に呼ぶだけ。
+Write the HOGP protocol mode after connecting (`bt_hogp_pm_write()`) and
+a compliant keyboard switches to the fixed 8-byte boot layout, erasing
+the differences entirely.
 
-- 長所: 実装数行。Boot対応機なら機種差が完全に消える
-- 短所: Boot Report特性を持たない機種には効かない。
-  Consumerレポート（音量キー等）が失われる（現スコープでは対象外）
+Limits: keyboards without a boot report characteristic ignore it, and
+consumer reports (volume keys and such) are lost - out of scope here
+anyway.
 
-### 方針B: Report Map簡易パーサー（本命・数日仕事）
+### Parsing the Report Map (the real fix, a few days)
 
-接続時に `bt_hogp_map_read()`（API調査済み）でReport Mapを読み、
-キーボード関連フィールドだけを解析してレポートIDごとの抽出表を作る。
+Read the descriptor once per connection with `bt_hogp_map_read()` and
+build a per-report extraction plan:
 
 ```c
 struct report_plan {
     uint8_t report_id;
-    uint16_t modifier_bit_offset;   /* 修飾キー8ビットの位置 */
+    uint16_t modifier_bit_offset;   /* where the 8 modifier bits sit */
     enum { KEYS_ARRAY, KEYS_BITMAP } key_type;
     uint16_t key_bit_offset;
-    uint8_t  key_count;             /* ARRAY: キーコード個数 */
-    uint8_t  usage_min;             /* BITMAP: bit0のUsage ID */
+    uint8_t  key_count;             /* ARRAY: number of key slots */
+    uint8_t  usage_min;             /* BITMAP: usage ID of bit 0 */
 };
 ```
 
-- 解析対象: Usage Page / Usage範囲 / Report ID / Report Size /
-  Report Count / Input属性（配列型 or ビットマップ型）のみ。
-  マウス・Consumer・ベンダーページは読み飛ばす
-- 実行時は通知ごとに対応表で機械的に抽出 → KeyboardState へ正規化
-- NKROビットマップは「立っているビット位置 + usage_min」で復元
-- パーサーは純粋関数として実装し、実機のReport Mapダンプを使って
-  ホスト上（native_sim等）でユニットテストする。機種対応の拡大は
-  ダンプ収集だけで可能
+Only a fraction of the descriptor matters: Usage Page, usage ranges,
+Report ID, Report Size, Report Count, and whether the Input item is an
+array or a bitmap. Mouse, consumer and vendor pages get skipped.
 
-## 関連知識（実機検証で確認した事実）
+At runtime the plan drives extraction into `keyboard_state`; a bitmap
+keyboard resolves as "bit position + usage_min". The parser is a pure
+function, so real descriptors can be dumped from hardware and replayed
+as unit tests on the host - new keyboards can then be supported without
+having the hardware in hand.
 
-### パスキー入力はHIDとして届かない
+## Things that are true and easy to get wrong
 
-ペアリング時にキーボードで打つ6桁は、キーボード内部のSMP
-（ペアリングプロトコル）に直接消費され、HIDレポートとしては
-送信されない（盗聴対策）。したがって「ペアリング中の打鍵から
-レポート形式を推定する」ことは原理的に不可能。
-そもそもInput Report購読は暗号化確立後にしか行えない。
+**Passkey digits never arrive as HID reports.** During pairing the six
+digits are consumed by the keyboard's SMP implementation directly, not
+sent as keystrokes (otherwise sniffing the pairing would defeat it).
+Deducing a report layout from what gets typed during pairing is
+therefore impossible - and input report subscription only happens after
+encryption anyway.
 
-### 「実データからの形式推定」の限界
+**Guessing the layout from live data has a hard limit.** Report length
+is known as soon as reports arrive (that is what the 8/7-byte check
+uses), but what the bits *mean* cannot be derived from the data alone.
+Doing it properly would require a calibration step - "press the key next
+to Shift" - which is a poor experience. Reading the Report Map removes
+the guessing entirely.
 
-レポート長は購読後すぐ分かる（現状の8/7バイト判定はこれ）が、
-中身のビットの意味はデータだけからは確定できない。確実にやるには
-「特定キーを押させて観察する」キャリブレーションが必要になり
-UXが悪い。Report Mapを読めば推定自体が不要（正解表がある）。
+**macOS's keyboard setup assistant is about layout, not format.** When a
+Mac pairs a keyboard it may ask you to press the key next to Shift. That
+identifies the *physical layout* (ANSI/ISO/JIS) from the usage ID it
+receives (ISO sends 0x64, JIS 0x87), not the report format. It is
+exactly the calibration approach above, narrowed to the one question
+data cannot answer.
 
-### macOSのキーボード設定アシスタント
+For trimac:
 
-Macがキーボードとペアリングすると「Shiftの隣のキーを押して
-ください」という配列判定アシスタントが出ることがある。これは
-レポート形式ではなく**物理配列（ANSI/ISO/JIS）の判定**で、届いた
-Usage ID（ISO: 0x64、JIS: 0x87等）で分類している。
-（＝キャリブレーション方式を配列判定に限定して使っている例）
-
-btrouterへの影響:
-
-- 入力側: 配列の違いは転送に影響しない（Usage IDをそのまま転送し、
-  解釈はMac側の仕事）
-- 出力側: MacがbtrouterとペアリングするとこのアシスタントがMac側に
-  表示されるはず。**Milestone 2（固定`a`送信のみ）の段階では指示
-  どおりに押せないのでキャンセルしてよい**（後からシステム設定→
-  キーボードで変更可能）。Milestone 3以降は入力キーボードを打てば
-  完了できる
-- Macから見えるのは btrouter という1台のキーボードだけなので、
-  配列判定は1回きり。裏の物理キーボードを差し替えてもMac側設定は
-  維持される（ルーター構成の利点）
+- the input side is unaffected: usage IDs are forwarded as-is and the
+  Mac interprets them
+- the assistant may appear on a Mac when it pairs with trimac; just
+  follow it on the input keyboard
+- each Mac sees a single keyboard, so it asks once. Swapping the
+  physical keyboard behind trimac does not disturb the host's setting -
+  a quiet benefit of routing
